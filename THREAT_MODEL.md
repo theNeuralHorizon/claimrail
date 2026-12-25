@@ -66,7 +66,7 @@ Every attack below has a concrete mitigation in-tree.
 | Attack | Defense | File |
 |---|---|---|
 | SQL injection | Drizzle parameterizes everything; no raw user-string interpolation in queries | `lib/**` |
-| Prototype pollution via JSON body (`__proto__`) | `Object.prototype` + `Array.prototype` frozen at boot | `lib/security/freeze.ts` |
+| Prototype pollution via JSON body (`__proto__`) | `__proto__` setter throws and `Object.prototype.constructor` is locked at boot | `lib/security/freeze.ts` |
 | ReDoS on the SLA parser (catastrophic backtracking) | Regex match wrapped in a 250ms CPU budget | `lib/security/redos-guard.ts` |
 | HTML/JS injection via vendor name or notes | React auto-escapes. CSP with nonce + strict-dynamic blocks inline scripts. Input sanitizer strips control chars | `lib/security/sanitize.ts`, `middleware.ts` |
 | Log injection (CRLF in user input → fake log lines) | Logger sanitizes control characters before emitting | `lib/security/security-log.ts` |

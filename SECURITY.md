@@ -87,7 +87,7 @@ runbooks live in [`RED_TEAM.md`](RED_TEAM.md).
 | Threat | Defense | File |
 |---|---|---|
 | JWT algorithm confusion (`alg: none`, `alg: RS256` against HMAC key) | `jwtVerify` pinned to `algorithms: ['HS256']` + protected-header assertion | `lib/auth/session.ts` |
-| Prototype pollution via JSON body | `Object.prototype`, `Array.prototype`, `Function.prototype`, and friends frozen at process boot | `lib/security/freeze.ts` |
+| Prototype pollution via JSON body | Assigning `__proto__` throws, and `Object.prototype.constructor` cannot be rebound. Prototypes are not frozen as a whole | `lib/security/freeze.ts` |
 | ReDoS against the SLA parser | Input capped at 80 KB; regexes kept linear-time | `lib/ai/sla-parser.ts` |
 | Log injection via CRLF in user-controlled fields | `safeForLog` + `sanitizeLine` | `lib/security/sanitize.ts`, `lib/security/security-log.ts` |
 | Mass assignment | Every mutation schema uses Zod `.strict()` — unknown keys fail fast | `lib/auth/actions.ts` |

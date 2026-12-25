@@ -12,6 +12,10 @@ Full-stack B2B SaaS platform that monitors third-party vendor uptime independent
 [![Deploy](https://github.com/theNeuralHorizon/claimrail/actions/workflows/deploy.yml/badge.svg)](https://github.com/theNeuralHorizon/claimrail/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+![ClaimRail dashboard with the seeded demo company: potential credit this month, claim stages and recent vendor incidents](docs/images/dashboard.png)
+
+_The dashboard with the demo data from `npm run prepare-data`. The company and vendors are fictional._
+
 ---
 
 ## Table of contents
@@ -648,9 +652,13 @@ Demo login after seeding: `demo@claimrail.io` / `DemoRail!2026`.
 ```bash
 export AUTH_SECRET=$(openssl rand -hex 32)
 export CRON_SECRET=$(openssl rand -hex 32)
-docker compose up --build
+docker compose build
+docker compose run --rm claimrail npm run prepare-data   # optional: load the demo company
+docker compose up
 # http://localhost:3000
 ```
+
+Tables are created on first start, and data is kept in the `claimrail-data` volume. Load the demo data before `docker compose up`: the embedded database allows one process at a time. No email is sent, so the verification link for a new account is printed in `docker compose logs claimrail`.
 
 ## Environment variables
 
@@ -662,7 +670,7 @@ docker compose up --build
 | `ANTHROPIC_API_KEY` | No | Enables the AI SLA parser; without it, `lib/ai/sla-parser.ts` falls back to its heuristic regex extractor with no functional loss for common SLA phrasings |
 | `NEXT_PUBLIC_APP_URL` | No | Used for absolute-URL generation in emails and the OpenAPI document's server entry |
 | `CLAIMRAIL_DISABLE` | No | Comma-separated list of subsystems to short-circuit (for example, `login,signup`) — an incident-response kill switch, not a feature flag system |
-| `NODE_ENV` | Set by the platform | Standard Next.js convention; also gates the local dev-only database-client caching behavior in `lib/db/client.ts` |
+| `NODE_ENV` | Set by the platform | Standard Next.js convention; `production` also turns on secure cookies, HSTS and the HTTPS redirect (not applied to `localhost`) |
 
 Repository secrets used by GitHub Actions workflows (`APP_URL`, `DEPLOY_URL`, `CRON_SECRET`, `DATABASE_URL`, `RENDER_API_KEY`, `SERVICE_ID`, `OWNER_ID`) are configured separately in the repository's Settings > Secrets and are not read from any file in this repository.
 

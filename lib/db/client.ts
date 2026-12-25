@@ -109,11 +109,11 @@ function buildBundle(): ClientBundle {
   };
 }
 
-const bundle = globalThis.__claimrailDbBundle ?? buildBundle();
-
-if (process.env.NODE_ENV !== 'production') {
-  globalThis.__claimrailDbBundle = bundle;
-}
+// One client per process, in production too. Next.js loads this module more
+// than once (pages and server actions are bundled separately), and a second
+// PGlite on the same directory does not see the first one's writes: login
+// saved a session that the dashboard then could not find.
+const bundle = (globalThis.__claimrailDbBundle ??= buildBundle());
 
 export const db = bundle.db;
 /** Raw SQL escape hatch for migrations + ad-hoc admin scripts. */

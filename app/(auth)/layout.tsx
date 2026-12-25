@@ -25,7 +25,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <span className="text-brand-300">We make sure you collect it.</span>
           </div>
           <div className="text-ink-300 text-sm leading-relaxed">
-            ClaimRail customers recover an average of <span className="text-white font-semibold">$18,400</span> in SLA credits within their first 90 days.
+            ClaimRail measures each vendor&apos;s uptime itself and compares it with the credits in your contract.
           </div>
           <div className="space-y-2 text-sm">
             {[
