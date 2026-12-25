@@ -87,6 +87,9 @@ function ipInPrivateRange(ip: string): boolean {
   return true;
 }
 
+/** The name could not be resolved. Unlike a blocked address, this can be an outage. */
+export class HostNotResolvedError extends Error {}
+
 /**
  * Resolve a hostname via DNS and return the first A/AAAA address that
  * indicates the host is public. Throws if any resolved address is private.
@@ -108,10 +111,10 @@ export async function assertHostResolvesPublicly(hostname: string): Promise<void
     addresses = result.map((r) => r.address);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'DNS lookup failed';
-    throw new Error(`DNS lookup failed: ${msg}`);
+    throw new HostNotResolvedError(`DNS lookup failed: ${msg}`);
   }
   if (addresses.length === 0) {
-    throw new Error('Hostname has no DNS records');
+    throw new HostNotResolvedError('Hostname has no DNS records');
   }
   for (const addr of addresses) {
     if (ipInPrivateRange(addr)) {

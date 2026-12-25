@@ -14,13 +14,28 @@ import { db, probes, vendors, incidents } from '@/lib/db/client';
 import { eq, and, desc, gte } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { consolidateIncidents } from '@/lib/sla/engine';
-import { assertHostResolvesPublicly, validateProbeUrl } from './ssrf';
+import { canReachInternet } from './connectivity';
+import { assertHostResolvesPublicly, HostNotResolvedError, validateProbeUrl } from './ssrf';
 
 export interface ProbeResult {
-  status: 'up' | 'degraded' | 'down';
+  /** 'inconclusive' says nothing about the vendor, so it is never recorded. */
+  status: 'up' | 'degraded' | 'down' | 'inconclusive';
   httpStatus: number | null;
   latencyMs: number | null;
   errorMessage: string | null;
+}
+
+function inconclusive(errorMessage: string): ProbeResult {
+  return { status: 'inconclusive', httpStatus: null, latencyMs: null, errorMessage };
+}
+
+/** No HTTP answer came back. Only call it an outage if we are online ourselves. */
+async function classifyNoAnswer(message: string, latencyMs: number | null): Promise<ProbeResult> {
+  const errorMessage = message.slice(0, 200);
+  if (!(await canReachInternet())) {
+    return inconclusive(`Our own network check failed too: ${errorMessage}`);
+  }
+  return { status: 'down', httpStatus: null, latencyMs, errorMessage };
 }
 
 export async function probeUrl(
@@ -34,12 +49,7 @@ export async function probeUrl(
   if (!options.skipSsrfGuard) {
     const check = validateProbeUrl(url);
     if (!check.ok) {
-      return {
-        status: 'down',
-        httpStatus: null,
-        latencyMs: null,
-        errorMessage: `URL rejected: ${check.reason}`,
-      };
+      return inconclusive(`URL rejected: ${check.reason}`);
     }
     // Resolve DNS and reject if any resolved IP is in a private range.
     // Blocks DNS-rebinding attacks where foo.example.com points at 10.x.x.x.
@@ -48,12 +58,8 @@ export async function probeUrl(
       await assertHostResolvesPublicly(hostname);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'DNS guard failed';
-      return {
-        status: 'down',
-        httpStatus: null,
-        latencyMs: null,
-        errorMessage: `URL rejected: ${msg}`,
-      };
+      if (err instanceof HostNotResolvedError) return classifyNoAnswer(msg, null);
+      return inconclusive(`URL rejected: ${msg}`);
     }
   }
 
@@ -113,16 +119,12 @@ export async function probeUrl(
     const latencyMs = Math.round(performance.now() - started);
     const message =
       err instanceof Error ? err.message : String(err ?? 'unknown error');
-    return {
-      status: 'down',
-      httpStatus: null,
-      latencyMs,
-      errorMessage: message.length > 200 ? message.slice(0, 200) : message,
-    };
+    return classifyNoAnswer(message, latencyMs);
   }
 }
 
 export async function recordProbe(vendorId: string, result: ProbeResult): Promise<void> {
+  if (result.status === 'inconclusive') return;
   await db
     .insert(probes)
     .values({
