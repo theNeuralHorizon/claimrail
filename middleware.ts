@@ -31,10 +31,26 @@ function generateNonce(): string {
     .replace(/\//g, '_');
 }
 
-function shouldForceHttps(req: NextRequest): boolean {
-  if (process.env.NODE_ENV !== 'production') return false;
-  const proto = req.headers.get('x-forwarded-proto') ?? '';
-  return proto === 'http';
+// The machine the server runs on. A visitor to a deployed site never sends
+// one of these as Host, so exempting them does not weaken the redirect.
+const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
+/**
+ * Where to send a plain-HTTP request in production, or null to serve it.
+ *
+ * Uses the Host header, not `req.nextUrl`: under `next start` nextUrl always
+ * says `localhost:3000`, whatever address the visitor asked for.
+ *
+ * `next start` also sets `x-forwarded-proto: http` itself when there is no
+ * proxy, so loopback hosts are served as they are. Nothing answers HTTPS
+ * there, and redirecting broke `npm run start` and the Docker health check.
+ */
+function httpsRedirectUrl(req: NextRequest): string | null {
+  if (process.env.NODE_ENV !== 'production') return null;
+  if (req.headers.get('x-forwarded-proto') !== 'http') return null;
+  const host = req.headers.get('host') ?? '';
+  if (!host || LOOPBACK_HOST.test(host)) return null;
+  return `https://${host}${req.nextUrl.pathname}${req.nextUrl.search}`;
 }
 
 function buildCsp(nonce: string, isDev: boolean): string {
@@ -85,10 +101,9 @@ export function middleware(req: NextRequest): NextResponse {
   // Force-redirect HTTP → HTTPS when behind a TLS-terminating proxy in
   // production. Handled before CSP so upgraded connections get the final
   // headers.
-  if (shouldForceHttps(req)) {
-    const url = req.nextUrl.clone();
-    url.protocol = 'https:';
-    return NextResponse.redirect(url, 308);
+  const httpsUrl = httpsRedirectUrl(req);
+  if (httpsUrl) {
+    return NextResponse.redirect(httpsUrl, 308);
   }
 
   // Forward the nonce + CSP to Next.js via *request* headers. Next.js reads

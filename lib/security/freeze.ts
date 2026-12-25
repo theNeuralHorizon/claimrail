@@ -27,9 +27,14 @@
  *   the same setter, so the one defence covers them all.
  *
  *   The `constructor` field is a secondary vector (less common but cheap to
- *   block): we mark it non-writable so payloads like
- *     {"constructor": {"prototype": {"isAdmin": true}}}
- *   no-op rather than rebinding constructor references.
+ *   block): `Object.prototype.constructor` cannot be rebound.
+ *
+ *   It is an accessor rather than a non-writable value because a
+ *   non-writable value also blocks `Child.prototype.constructor = Child` on
+ *   every other object (the same rule that broke postgres-js above). The
+ *   chart library does exactly that when it loads, so the dashboard and
+ *   vendor pages failed to render on the server. Other objects now get their
+ *   own `constructor` property, as with a plain assignment.
  *
  * Safe to call multiple times — every property descriptor change is
  * idempotent (we only act when the descriptor is still configurable /
@@ -56,11 +61,27 @@ function hardenObjectPrototype(): void {
   }
 
   const ctorDesc = Object.getOwnPropertyDescriptor(proto, 'constructor');
-  if (ctorDesc?.writable) {
+  if (ctorDesc?.configurable) {
+    const original: unknown = ctorDesc.value;
     Object.defineProperty(proto, 'constructor', {
-      ...ctorDesc,
-      writable: false,
+      enumerable: false,
       configurable: false,
+      get(): unknown {
+        return original;
+      },
+      set(this: unknown, value: unknown): void {
+        if (this === proto) {
+          throw new TypeError(
+            'Object.prototype.constructor is locked by ClaimRail prototype-pollution guard',
+          );
+        }
+        Object.defineProperty(this, 'constructor', {
+          value,
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      },
     });
   }
 }

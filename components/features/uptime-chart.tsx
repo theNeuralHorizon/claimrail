@@ -83,7 +83,7 @@ export function LatencyChart({
             y={degradedThresholdMs}
             stroke="#f59e0b"
             strokeDasharray="4 4"
-            label={{ value: 'Degraded', fill: '#d97706', fontSize: 10, position: 'right' }}
+            label={{ value: 'Degraded', fill: '#d97706', fontSize: 10, position: 'insideTopRight' }}
           />
           <Line
             type="monotone"
