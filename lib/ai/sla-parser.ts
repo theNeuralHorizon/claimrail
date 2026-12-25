@@ -5,7 +5,7 @@
  * Two implementations:
  *   1. `parseWithClaude`: calls the Anthropic API when ANTHROPIC_API_KEY is
  *      present. Uses a short, deterministic prompt.
- *   2. `parseHeuristic`: regex + rule based. Covers ~80% of real-world SLAs
+ *   2. `parseHeuristic`: regex + rule based. Covers common SLA wording
  *      using the patterns observed in AWS, Azure, GCP, Stripe, Cloudflare,
  *      Twilio, Shopify, Zendesk, Datadog, New Relic, Okta, Auth0, Mailgun,
  *      SendGrid, Segment, Intercom, PagerDuty, Slack, Zoom, Atlassian, ...

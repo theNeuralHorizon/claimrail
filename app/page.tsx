@@ -24,7 +24,6 @@ export default function LandingPage() {
       <Problem />
       <HowItWorks />
       <Features />
-      <SocialProof />
       <Pricing />
       <FinalCta />
       <Footer />
@@ -306,8 +305,8 @@ function Problem() {
               The unclaimed-credit problem
             </Badge>
             <h2 className="text-display-md text-ink-900">
-              The average mid-market company leaves{' '}
-              <span className="text-danger-600">$60K–$400K</span> a year on the table.
+              Credits you are owed are{' '}
+              <span className="text-danger-600">easy to miss</span>.
             </h2>
             <p className="mt-5 text-ink-600 leading-relaxed">
               Your contracts promise credits when vendors miss their SLAs. But tracking every
@@ -330,13 +329,13 @@ function Problem() {
           </div>
           <div className="rounded-2xl border border-ink-200 bg-ink-900 p-8 text-white">
             <div className="text-xs font-medium uppercase tracking-wider text-brand-300 mb-6">
-              By the numbers
+              Example from the demo data
             </div>
             <div className="space-y-6">
-              <BigNumber value="2–5%" label="of annual SaaS spend recoverable via SLA credits" />
-              <BigNumber value="87%" label="of eligible credits are never claimed" />
-              <BigNumber value="14 days" label="average claim window before credits expire" />
-              <BigNumber value="$0" label="the cost to your vendor when you don't file" />
+              <BigNumber value="$45,000" label="monthly fee for a made-up CDN vendor" />
+              <BigNumber value="99.95%" label="uptime its contract promises, or a 10% credit" />
+              <BigNumber value="99.87%" label="uptime ClaimRail measured" />
+              <BigNumber value="$4,500" label="credit to claim for that month" />
             </div>
           </div>
         </div>
@@ -416,7 +415,7 @@ function Features() {
     {
       icon: <Sparkles className="h-5 w-5" />,
       title: 'AI SLA parser',
-      desc: 'Paste a contract; get structured tiers. Falls back to a regex-based heuristic that handles 80% of real SLAs without an API key.',
+      desc: 'Paste a contract; get structured tiers. Without an API key, a rule-based parser reads common SLA wording.',
     },
     {
       icon: <Activity className="h-5 w-5" />,
@@ -472,31 +471,6 @@ function Features() {
   );
 }
 
-function SocialProof() {
-  return (
-    <section className="py-20 bg-ink-900 text-white">
-      <div className="mx-auto max-w-5xl px-6">
-        <div className="rounded-2xl bg-gradient-to-br from-brand-600 via-brand-700 to-ink-900 p-10 md:p-14">
-          <div className="text-xl md:text-2xl font-medium leading-relaxed max-w-3xl">
-            "We were paying Relayloop $28K/month and had no visibility into whether
-            they were actually hitting their SLA. First month of ClaimRail, we filed
-            a claim for $7,000 in credits. It paid for three years of the tool in one day."
-          </div>
-          <div className="mt-6 flex items-center gap-3 text-sm">
-            <div className="h-10 w-10 rounded-full bg-white/20 flex items-center justify-center font-semibold">
-              AK
-            </div>
-            <div>
-              <div className="font-medium">Avery Kim · VP Finance, Acme Industries</div>
-              <div className="text-brand-200">Customer since 2025</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Pricing() {
   const plans = [
     {
@@ -545,9 +519,6 @@ function Pricing() {
         <div className="text-center max-w-2xl mx-auto">
           <Badge tone="success" className="mb-4">Pricing</Badge>
           <h2 className="text-display-md text-ink-900">Pays for itself in one claim.</h2>
-          <p className="mt-4 text-ink-600">
-            Most customers hit ROI in their first week.
-          </p>
         </div>
         <div className="mt-12 grid md:grid-cols-3 gap-5">
           {plans.map((p) => (
