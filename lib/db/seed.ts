@@ -244,7 +244,7 @@ export async function seedDemoData() {
           endedAt: inc.endedAt,
           durationSeconds: inc.durationSeconds,
           severity: inc.severity,
-          summary: `Auto-detected outage · ${inc.probeCount} failed probes · ${inc.severity.toUpperCase()}`,
+          summary: `Auto-detected outage · ${inc.probeCount} failed probe${inc.probeCount === 1 ? '' : 's'} · ${inc.severity.toUpperCase()}`,
           source: 'auto',
           isResolved: inc.endedAt != null,
         })

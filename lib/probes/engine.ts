@@ -232,7 +232,7 @@ export async function reconcileIncidents(vendorId: string): Promise<number> {
         durationSeconds: inc.durationSeconds,
         severity: inc.severity,
         source: 'auto',
-        summary: `Auto-detected outage · ${inc.probeCount} failed probes`,
+        summary: 'Auto-detected outage',
         isResolved: inc.endedAt != null,
       })
       ;

@@ -4,7 +4,8 @@ import { incidents, vendors } from '@/lib/db/schema';
 import { eq, desc } from 'drizzle-orm';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { formatDuration } from '@/lib/sla/engine';
+import { describeIncidentLength } from '@/lib/incident-length';
+import { lastProbeAtForIncident } from '@/lib/queries';
 import { formatDistanceToNow, format } from 'date-fns';
 import Link from 'next/link';
 
@@ -13,7 +14,7 @@ export const metadata = { title: 'Incidents · ClaimRail' };
 export default async function IncidentsPage() {
   const ctx = await requireAuth();
   const rows = await db
-    .select({ i: incidents, v: vendors })
+    .select({ i: incidents, v: vendors, lastProbeAt: lastProbeAtForIncident })
     .from(incidents)
     .innerJoin(vendors, eq(incidents.vendorId, vendors.id))
     .where(eq(vendors.orgId, ctx.org.id))
@@ -51,7 +52,7 @@ export default async function IncidentsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ink-100 dark:divide-ink-800">
-                  {rows.map(({ i, v }) => {
+                  {rows.map(({ i, v, lastProbeAt }) => {
                     const tone =
                       i.severity === 'critical'
                         ? 'danger'
@@ -78,7 +79,7 @@ export default async function IncidentsPage() {
                           </div>
                         </td>
                         <td className="px-6 py-3 font-mono text-ink-900 dark:text-ink-100">
-                          {i.durationSeconds ? formatDuration(i.durationSeconds) : 'ongoing'}
+                          {describeIncidentLength(i, lastProbeAt)}
                         </td>
                         <td className="px-6 py-3 text-ink-700 dark:text-ink-300 max-w-md truncate">
                           {i.summary}

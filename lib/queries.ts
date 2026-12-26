@@ -122,7 +122,6 @@ export interface DashboardSummary {
   totalMonthlySpendCents: number;
   potentialCreditCents: number;
   recoveredYtdCents: number;
-  activeIncidentCount: number;
   openClaims: number;
   avgUptimePct: number;
   period: string;
@@ -146,27 +145,10 @@ export async function getDashboardSummary(orgId: string): Promise<DashboardSumma
     ? overviews.reduce((s, o) => s + o.uptimePct, 0) / overviews.length
     : 100;
 
-  // Active incidents = incidents without endedAt
   const vendorIds = overviews.map((o) => o.vendor.id);
-  let activeIncidents = 0;
   let openClaims = 0;
   let recoveredYtd = 0;
   if (vendorIds.length > 0) {
-    const active = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(incidents)
-      .where(
-        and(
-          sql`${incidents.vendorId} IN (${sql.join(
-            vendorIds.map((id) => sql`${id}`),
-            sql`, `,
-          )})`,
-          sql`${incidents.endedAt} IS NULL`,
-        ),
-      )
-      .then((r) => r[0]);
-    activeIncidents = Number(active?.count ?? 0);
-
     const open = await db
       .select({ count: sql<number>`count(*)` })
       .from(claims)
@@ -204,7 +186,6 @@ export async function getDashboardSummary(orgId: string): Promise<DashboardSumma
     totalMonthlySpendCents: totalMonthlySpend,
     potentialCreditCents: potentialCredit,
     recoveredYtdCents: recoveredYtd,
-    activeIncidentCount: activeIncidents,
     openClaims,
     avgUptimePct: avgUptime,
     period,
@@ -212,11 +193,17 @@ export async function getDashboardSummary(orgId: string): Promise<DashboardSumma
   };
 }
 
+/** When the vendor of an incident was last checked, for use in a select from incidents. */
+export const lastProbeAtForIncident = sql<number | null>`(
+  select max(${probes.checkedAt}) from ${probes} where ${probes.vendorId} = ${incidents.vendorId}
+)`.mapWith((v) => (v == null ? null : Number(v)));
+
 export async function getRecentIncidents(orgId: string, limit = 10) {
   const rows = await db
     .select({
       i: incidents,
       v: vendors,
+      lastProbeAt: lastProbeAtForIncident,
     })
     .from(incidents)
     .innerJoin(vendors, eq(incidents.vendorId, vendors.id))
@@ -227,6 +214,7 @@ export async function getRecentIncidents(orgId: string, limit = 10) {
   return rows.map((r) => ({
     incident: r.i,
     vendor: r.v,
+    lastProbeAt: r.lastProbeAt,
   }));
 }
 
