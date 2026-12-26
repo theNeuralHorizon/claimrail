@@ -1,10 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import dns from 'node:dns/promises';
 import { probeUrl } from '@/lib/probes/engine';
+
+/** fetch that fails for the vendor, and answers for our own check only when online. */
+function mockNetwork({ online }: { online: boolean }) {
+  globalThis.fetch = vi.fn().mockImplementation(async (url: string) => {
+    if (online && !url.startsWith('https://example.com')) return new Response('', { status: 200 });
+    throw new Error('ECONNREFUSED');
+  });
+}
 
 describe('probeUrl', () => {
   const originalFetch = globalThis.fetch;
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(dns, 'lookup').mockResolvedValue([{ address: '93.184.215.14', family: 4 }] as never);
   });
   afterEach(() => {
     globalThis.fetch = originalFetch;
@@ -19,7 +29,7 @@ describe('probeUrl', () => {
 
   it('rejects internal URLs via SSRF guard', async () => {
     const result = await probeUrl('http://127.0.0.1:5432');
-    expect(result.status).toBe('down');
+    expect(result.status).toBe('inconclusive');
     expect(result.errorMessage).toContain('URL rejected');
   });
 
@@ -42,8 +52,36 @@ describe('probeUrl', () => {
     expect(result.status).toBe('up');
   });
 
+  it('does not call a hostname that resolves to a private address an outage', async () => {
+    vi.spyOn(dns, 'lookup').mockResolvedValue([{ address: '10.0.0.5', family: 4 }] as never);
+    const result = await probeUrl('https://example.com');
+    expect(result.status).toBe('inconclusive');
+    expect(result.errorMessage).toContain('private IP');
+  });
+
+  it('returns down when the vendor has a DNS outage and we are online', async () => {
+    vi.spyOn(dns, 'lookup').mockRejectedValue(new Error('getaddrinfo ENOTFOUND example.com'));
+    mockNetwork({ online: true });
+    const result = await probeUrl('https://example.com');
+    expect(result.status).toBe('down');
+    expect(result.errorMessage).toContain('ENOTFOUND');
+  });
+
+  it('is inconclusive when DNS fails and we are offline', async () => {
+    vi.spyOn(dns, 'lookup').mockRejectedValue(new Error('getaddrinfo EAI_AGAIN example.com'));
+    mockNetwork({ online: false });
+    const result = await probeUrl('https://example.com');
+    expect(result.status).toBe('inconclusive');
+  });
+
+  it('is inconclusive when the request fails and we are offline', async () => {
+    mockNetwork({ online: false });
+    const result = await probeUrl('https://example.com');
+    expect(result.status).toBe('inconclusive');
+  });
+
   it('returns down on network error', async () => {
-    globalThis.fetch = vi.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+    mockNetwork({ online: true });
     const result = await probeUrl('https://example.com');
     expect(result.status).toBe('down');
     expect(result.errorMessage).toContain('ECONNREFUSED');

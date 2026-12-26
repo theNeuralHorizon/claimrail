@@ -15,6 +15,10 @@ export function RunProbeButton({ vendorId }: { vendorId: string }) {
       const res = await fetch(`/api/vendors/${vendorId}/probe`, { method: 'POST' });
       if (!res.ok) throw new Error('probe failed');
       const data = await res.json();
+      if (data.result.status === 'inconclusive') {
+        toast.error(`Not recorded. ${data.result.errorMessage}`);
+        return;
+      }
       toast.success(`Probe: ${data.result.status.toUpperCase()} · ${data.result.latencyMs ?? '—'}ms`);
       router.refresh();
     } catch {

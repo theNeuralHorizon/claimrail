@@ -153,6 +153,7 @@ sequenceDiagram
                 Probe->>Vendor: HTTP GET, timeout-bounded
                 Vendor-->>Probe: status code, latency, or error
             end
+            Note over Probe: No answer and we are offline: inconclusive, not recorded
             Probe->>DB: INSERT INTO probes (status, http_status, latency_ms)
             Probe->>Probe: consolidateIncidents(recent probe stream)
             Probe->>DB: INSERT/UPDATE incidents (merge-gap window)
@@ -171,8 +172,9 @@ sequenceDiagram
     end
 ```
 
-Three points about this pipeline are not obvious from the diagram alone:
+Four points about this pipeline are not obvious from the diagram alone:
 
+- **Our own faults are not vendor outages.** When a probe gets no HTTP answer, ClaimRail first checks that it can reach at least one of two unrelated hosts (Google and Cloudflare). If it can reach neither, or the monitor URL is blocked, the probe is inconclusive and nothing is recorded, so it can never end up in a claim letter.
 - **Incident consolidation, not raw probe display.** A vendor flapping between `up` and `down` every probe interval would otherwise produce dozens of one-shot "incidents." `consolidateIncidents` merges probe failures separated by less than a configurable gap (default 30 minutes) into a single incident window, which is what actually gets cited in a claim letter.
 - **Uptime math is period-boundary safe.** An incident that starts on the last day of one month and ends on the first day of the next is split proportionally across both billing periods rather than attributed wholly to one, because that is how a vendor's own SLA accounting would treat it and a claim that gets this wrong is trivially disputable.
 - **Credit tier selection picks the most generous applicable tier, not the sum.** A real SLA with tiers at 99.9 percent to 10 percent and 99.0 percent to 25 percent awards 25 percent — not 35 percent — if uptime falls below 99.0 percent. This is a common correctness bug in naive implementations and is covered directly by the SLA engine's test suite.
