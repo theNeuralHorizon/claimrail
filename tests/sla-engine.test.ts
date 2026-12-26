@@ -223,3 +223,42 @@ describe('formatters', () => {
     expect(formatCents(123456)).toBe('$1,234.56');
   });
 });
+
+describe('overlapping incidents', () => {
+  const day = periodToRange('2026-03').start + 86400;
+  const now = periodToRange('2026-04').end;
+  const incident = (id: string, fromMin: number, toMin: number) => ({
+    id,
+    startedAt: day + fromMin * 60,
+    endedAt: day + toMin * 60,
+    durationSeconds: (toMin - fromMin) * 60,
+    severity: 'major' as const,
+    summary: id,
+  });
+
+  it('counts an outage that was recorded several times once', () => {
+    const report = computeUptimeReport(
+      '2026-03',
+      [incident('d', 105, 120), incident('c', 90, 120), incident('b', 75, 120), incident('a', 60, 120)],
+      now,
+    );
+    expect(report.downtimeSeconds).toBe(60 * 60);
+    expect(report.incidents.map((i) => i.id)).toEqual(['a']);
+  });
+
+  it('counts a partial overlap once and lists both incidents', () => {
+    const report = computeUptimeReport('2026-03', [incident('b', 30, 90), incident('a', 0, 60)], now);
+    expect(report.downtimeSeconds).toBe(90 * 60);
+    expect(report.incidents.map((i) => i.id)).toEqual(['b', 'a']);
+  });
+
+  it('lists identical records once, and separate outages in full', () => {
+    const report = computeUptimeReport(
+      '2026-03',
+      [incident('a', 0, 10), incident('a2', 0, 10), incident('b', 20, 30)],
+      now,
+    );
+    expect(report.downtimeSeconds).toBe(20 * 60);
+    expect(report.incidents.map((i) => i.id)).toEqual(['a', 'b']);
+  });
+});
