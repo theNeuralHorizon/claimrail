@@ -8,7 +8,7 @@ import { ThemeProvider } from '@/components/theme/theme-provider';
 export const metadata: Metadata = {
   title: 'ClaimRail — Recover unclaimed SaaS SLA credits, automatically',
   description:
-    'ClaimRail monitors every SaaS vendor you depend on, measures uptime against their actual SLA, and files credit claims when they fall short. The average customer recovers 2–5% of their annual SaaS spend.',
+    'ClaimRail monitors every SaaS vendor you depend on, measures uptime against their actual SLA, and files credit claims when they fall short.',
   applicationName: 'ClaimRail',
   authors: [{ name: 'ClaimRail' }],
   openGraph: {
