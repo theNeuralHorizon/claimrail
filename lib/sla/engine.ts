@@ -107,6 +107,53 @@ export function incidentSecondsInPeriod(
   return Math.max(0, overlapEnd - overlapStart);
 }
 
+/**
+ * Drop incidents that lie completely inside another one. They describe the same
+ * outage, so a claim must not list it twice. Keeps the order of the input.
+ */
+function withoutContained(
+  incidents: Incident[],
+  periodStart: number,
+  periodEnd: number,
+  now: number,
+): Incident[] {
+  const kept = new Set<Incident>();
+  let coveredUntil = -Infinity;
+  const spans = incidents
+    .map((incident) => ({
+      incident,
+      end: incident.startedAt + incidentSecondsInPeriod(incident, -Infinity, Infinity, now),
+    }))
+    .sort((a, b) => a.incident.startedAt - b.incident.startedAt || b.end - a.end);
+  for (const { incident, end } of spans) {
+    if (end <= coveredUntil) continue;
+    coveredUntil = end;
+    if (incidentSecondsInPeriod(incident, periodStart, periodEnd, now) > 0) kept.add(incident);
+  }
+  return incidents.filter((i) => kept.has(i));
+}
+
+/**
+ * Seconds of the window during which at least one incident was open. A second
+ * covered by two incidents counts once: the vendor was down for one second.
+ */
+export function downtimeInWindow(
+  incidents: Array<Pick<Incident, 'startedAt' | 'endedAt' | 'durationSeconds'>>,
+  windowStart: number,
+  windowEnd: number,
+  now: number = Math.floor(Date.now() / 1000),
+): number {
+  let total = 0;
+  let countedUntil = windowStart;
+  for (const inc of [...incidents].sort((a, b) => a.startedAt - b.startedAt)) {
+    const seconds = incidentSecondsInPeriod(inc, countedUntil, windowEnd, now);
+    if (seconds <= 0) continue;
+    total += seconds;
+    countedUntil = Math.max(inc.startedAt, countedUntil) + seconds;
+  }
+  return total;
+}
+
 export function computeUptimeReport(
   period: string,
   incidents: Incident[],
@@ -118,17 +165,8 @@ export function computeUptimeReport(
   const effectiveEnd = Math.min(end, Math.max(now, start));
   const totalSeconds = effectiveEnd - start;
 
-  let downtimeSeconds = 0;
-  const inside: Incident[] = [];
-  for (const inc of incidents) {
-    const seconds = incidentSecondsInPeriod(inc, start, effectiveEnd, now);
-    if (seconds > 0) {
-      downtimeSeconds += seconds;
-      inside.push(inc);
-    }
-  }
-
-  if (downtimeSeconds > totalSeconds) downtimeSeconds = totalSeconds;
+  const downtimeSeconds = downtimeInWindow(incidents, start, effectiveEnd, now);
+  const inside = withoutContained(incidents, start, effectiveEnd, now);
 
   const uptimePct =
     totalSeconds <= 0
@@ -265,10 +303,13 @@ export function consolidateIncidents(
 function finalizeIncident(c: ConsolidatedIncident): ConsolidatedIncident {
   const endedAt = c.endedAt ?? c.startedAt;
   const duration = Math.max(0, endedAt - c.startedAt);
-  let severity: ConsolidatedIncident['severity'] = 'minor';
-  if (duration >= 60 * 60) severity = 'critical';
-  else if (duration >= 15 * 60) severity = 'major';
-  return { ...c, endedAt, durationSeconds: duration, severity };
+  return { ...c, endedAt, durationSeconds: duration, severity: severityForDuration(duration) };
+}
+
+export function severityForDuration(seconds: number): ConsolidatedIncident['severity'] {
+  if (seconds >= 60 * 60) return 'critical';
+  if (seconds >= 15 * 60) return 'major';
+  return 'minor';
 }
 
 // ─────────────────────────────────────────────────────────────────────────

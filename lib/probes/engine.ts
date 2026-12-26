@@ -11,9 +11,9 @@
  */
 
 import { db, probes, vendors, incidents } from '@/lib/db/client';
-import { eq, and, desc, gte } from 'drizzle-orm';
+import { eq, and, desc, gte, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { consolidateIncidents } from '@/lib/sla/engine';
+import { consolidateIncidents, severityForDuration } from '@/lib/sla/engine';
 import { canReachInternet } from './connectivity';
 import { assertHostResolvesPublicly, HostNotResolvedError, validateProbeUrl } from './ssrf';
 
@@ -191,31 +191,42 @@ export async function reconcileIncidents(vendorId: string): Promise<number> {
     { mergeGapSeconds: 15 * 60 },
   );
 
+  // An outage can start before the window and reach into it, so look at both ends.
   const existing = await db
     .select()
     .from(incidents)
-    .where(and(eq(incidents.vendorId, vendorId), gte(incidents.startedAt, lookbackStart)))
+    .where(
+      and(
+        eq(incidents.vendorId, vendorId),
+        or(gte(incidents.startedAt, lookbackStart), gte(incidents.endedAt, lookbackStart)),
+      ),
+    )
+    .orderBy(incidents.startedAt)
     ;
 
   let newCount = 0;
   for (const inc of consolidated) {
-    // De-dupe: if we already have an incident whose start is within 1 min of
-    // this one, treat it as the same. Update its end/duration if needed.
+    const incEnd = inc.endedAt ?? inc.startedAt;
+    // Same outage if the two overlap. Comparing start times is not enough: once
+    // the first probes are older than 48 h, the rest seem to start later, and
+    // every run would record the same outage again.
     const match = existing.find(
-      (e) => Math.abs(e.startedAt - inc.startedAt) < 60,
+      (e) => inc.startedAt <= (e.endedAt ?? e.startedAt) && incEnd >= e.startedAt,
     );
     if (match) {
-      if (
-        (match.endedAt ?? 0) !== (inc.endedAt ?? 0) ||
-        (match.durationSeconds ?? 0) !== inc.durationSeconds
-      ) {
+      // The stored row may know an earlier start than the window shows.
+      const startedAt = Math.min(match.startedAt, inc.startedAt);
+      const endedAt = Math.max(match.endedAt ?? 0, incEnd);
+      const durationSeconds = endedAt - startedAt;
+      if (match.endedAt !== endedAt || match.durationSeconds !== durationSeconds) {
         await db
           .update(incidents)
           .set({
-            endedAt: inc.endedAt,
-            durationSeconds: inc.durationSeconds,
-            severity: inc.severity,
-            isResolved: inc.endedAt != null,
+            startedAt,
+            endedAt,
+            durationSeconds,
+            severity: severityForDuration(durationSeconds),
+            isResolved: true,
           })
           .where(eq(incidents.id, match.id))
           ;

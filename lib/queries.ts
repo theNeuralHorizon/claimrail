@@ -15,6 +15,7 @@ import {
   computeUptimeReport,
   currentPeriod,
   detectBreach,
+  downtimeInWindow,
   type Incident,
   previousPeriod,
 } from '@/lib/sla/engine';
@@ -267,14 +268,12 @@ export async function getDailyUptime(
       out.push({ day: dayStart, uptimePct: 100 });
       continue;
     }
-    let downtime = 0;
-    for (const inc of incs) {
-      const incEnd = inc.endedAt ?? (inc.durationSeconds != null ? inc.startedAt + inc.durationSeconds : now);
-      const overlapStart = Math.max(inc.startedAt, dayStart);
-      const overlapEnd = Math.min(incEnd, dayEnd);
-      if (overlapEnd > overlapStart) downtime += overlapEnd - overlapStart;
-    }
-    if (downtime > total) downtime = total;
+    const downtime = downtimeInWindow(
+      incs,
+      dayStart,
+      dayEnd,
+      now,
+    );
     out.push({ day: dayStart, uptimePct: ((total - downtime) / total) * 100 });
   }
   return out;
