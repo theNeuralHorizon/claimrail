@@ -111,6 +111,60 @@ describe('reconcileIncidents', () => {
   });
 });
 
+describe('reconcileIncidents as time passes', () => {
+  /** Probes every 15 minutes, reconciling after each one, as the cron does. */
+  async function play(hours: number, isDown: (minute: number) => boolean) {
+    const orgId = nanoid(16);
+    const vendorId = nanoid(16);
+    await db.insert(orgs).values({ id: orgId, name: 'T', slug: `t-${nanoid(6)}` });
+    await db
+      .insert(vendors)
+      .values({ id: vendorId, orgId, name: 'V', monitorUrl: 'https://x', monthlySpendCents: 1 });
+    const start = Math.floor(Date.now() / 1000);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (let minute = 0; minute < hours * 60; minute += 15) {
+        vi.setSystemTime((start + minute * 60) * 1000);
+        await db.insert(probes).values({
+          id: nanoid(16),
+          vendorId,
+          checkedAt: start + minute * 60,
+          status: isDown(minute) ? 'down' : 'up',
+        });
+        await reconcileIncidents(vendorId);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    const rows = await db
+      .select()
+      .from(incidents)
+      .where(eq(incidents.vendorId, vendorId))
+      .orderBy(incidents.startedAt);
+    return rows.map((r) => ({
+      from: (r.startedAt - start) / 60,
+      to: ((r.endedAt ?? 0) - start) / 60,
+      minutes: (r.durationSeconds ?? 0) / 60,
+      severity: r.severity,
+    }));
+  }
+
+  it('records an outage once, also after its first probes are older than 48 h', async () => {
+    const rows = await play(52, (m) => m >= 60 && m <= 120);
+    expect(rows).toEqual([{ from: 60, to: 120, minutes: 60, severity: 'critical' }]);
+  }, 60_000);
+
+  it('keeps the start of an outage that lasts longer than 48 h', async () => {
+    const rows = await play(54, (m) => m >= 60 && m <= 51 * 60);
+    expect(rows).toEqual([{ from: 60, to: 3060, minutes: 3000, severity: 'critical' }]);
+  }, 60_000);
+
+  it('keeps two outages with a recovery in between apart', async () => {
+    const rows = await play(52, (m) => (m >= 60 && m <= 90) || (m >= 120 && m <= 150));
+    expect(rows.map((r) => [r.from, r.to])).toEqual([[60, 90], [120, 150]]);
+  }, 60_000);
+});
+
 describe('runProbesForOrg', () => {
   it('records nothing against any vendor when our own network is down', async () => {
     const orgId = nanoid(16);
