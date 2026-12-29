@@ -647,7 +647,7 @@ Demo login after seeding: `demo@claimrail.io` / `DemoRail!2026`.
 | `npm run db:migrate` | Apply schema migrations (idempotent — safe to re-run) |
 | `npm run db:seed` | Wipe and re-seed the demo tenant (idempotent) |
 | `npm run prepare-data` | `db:migrate` followed by `db:seed` |
-| `npm run probe:run` | Run one probe cycle manually against the configured `DATABASE_URL` |
+| `npm run probe:run` | Probe every active vendor once and save the results to the configured `DATABASE_URL`. With the embedded database, stop the app first: two processes cannot share it. While the app is running, use `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/probes` instead |
 
 ### Docker
 
