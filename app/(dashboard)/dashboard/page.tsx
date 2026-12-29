@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { formatCents, formatDuration, formatUptime } from '@/lib/sla/engine';
+import { describeIncidentLength } from '@/lib/incident-length';
 import { formatDistanceToNow } from 'date-fns';
 
 export const metadata = { title: 'Overview · ClaimRail' };
@@ -297,7 +298,7 @@ export default async function DashboardPage() {
                 </div>
               ) : (
                 <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-                  {recentIncidents.map(({ incident, vendor }) => {
+                  {recentIncidents.map(({ incident, vendor, lastProbeAt }) => {
                     const tone =
                       incident.severity === 'critical'
                         ? 'danger'
@@ -326,9 +327,7 @@ export default async function DashboardPage() {
                             <div className="text-xs text-ink-500 dark:text-ink-400 truncate mt-0.5">
                               {ago}
                               {' · '}
-                              {incident.durationSeconds
-                                ? formatDuration(incident.durationSeconds)
-                                : 'ongoing'}
+                              {describeIncidentLength(incident, lastProbeAt)}
                             </div>
                           </div>
                         </div>

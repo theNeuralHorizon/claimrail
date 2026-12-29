@@ -17,6 +17,7 @@ import {
   PlayCircle,
 } from 'lucide-react';
 import { formatCents, formatDuration, formatUptime } from '@/lib/sla/engine';
+import { describeIncidentLength } from '@/lib/incident-length';
 import { formatDistanceToNow } from 'date-fns';
 import { GenerateClaimButton, RunProbeButton } from './actions-buttons';
 
@@ -152,9 +153,7 @@ export default async function VendorDetailPage({ params }: Params) {
                                 addSuffix: true,
                               })}{' '}
                               ·{' '}
-                              {i.durationSeconds
-                                ? formatDuration(i.durationSeconds)
-                                : 'ongoing'}
+                              {describeIncidentLength(i, probes[0]?.checkedAt ?? null)}
                             </div>
                           </div>
                           <Badge tone={tone}>{i.severity}</Badge>
